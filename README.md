@@ -24,7 +24,7 @@ kolomdukops/
 │   ├── Babinsa/
 │   │   └── 31020330156583.png
 │   ├── danramil/
-│   │   └── 31020330156583.png
+│   │   └── 3900357556789.png
 │   ├── stempel/
 │   │   └── stempel.png
 │   └── tanda tangan/
