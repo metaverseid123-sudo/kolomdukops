@@ -256,6 +256,66 @@
       /^(?:nrp[-_ ]?)?\d{10,18}$/i.test(baseName);
   }
 
+  function normalizeReportIdentity(identity) {
+    if (!identity || typeof identity !== "object") return { name: "", rank: "", nrp: "", signature: "", stamp: "" };
+    return {
+      name: String(identity.name || identity.nama || identity.nama_personil || identity.nama_babinsa || identity.namaBabinsa || "").trim(),
+      rank: String(identity.rank || identity.pangkat || identity.pangkat_babinsa || identity.pangkatBabinsa || "").trim(),
+      nrp: String(identity.nrp || identity.NRP || identity.nrp_babinsa || identity.babinsa_nrp || identity.nrpBabinsa || "").replace(/[^0-9]/g, ""),
+      signature: String(identity.signature || identity.signature_file || identity.tanda_tangan || identity.ttd_babinsa || "").trim(),
+      stamp: String(identity.stamp || identity.stempel || "").trim()
+    };
+  }
+
+  function readReportIdentity(text) {
+    try {
+      const parsed = JSON.parse(String(text || "").replace(/^\uFEFF/, ""));
+      const records = (Array.isArray(parsed) ? parsed : [parsed])
+        .filter((record) => record && typeof record === "object" && !Array.isArray(record));
+      if (!records.length) return null;
+
+      const first = records[0];
+      const firstPresent = (record, keys) => keys.map((key) => record[key]).find((value) => value != null && value !== "");
+      const babinsaRecord = records.find((record) =>
+        record.babinsa || firstPresent(record, [
+          "babinsa_name", "babinsaName", "nama_babinsa", "namaBabinsa", "babinsa_nrp", "nrp_babinsa", "nrpBabinsa"
+        ]) || ((record.nama || record.name) && record.nrp)
+      ) || first;
+      const danramilRecord = records.find((record) =>
+        record.danramil || firstPresent(record, [
+          "danramil_name", "nama_danramil", "danramil_nrp", "nrp_danramil"
+        ])
+      ) || first;
+
+      const babinsa = normalizeReportIdentity(babinsaRecord.babinsa || {
+        name: firstPresent(babinsaRecord, ["babinsa_name", "babinsaName", "nama_babinsa", "namaBabinsa", "nama", "name"]),
+        rank: firstPresent(babinsaRecord, ["babinsa_rank", "pangkat_babinsa", "pangkatBabinsa", "pangkat", "rank"]),
+        nrp: firstPresent(babinsaRecord, ["babinsa_nrp", "nrp_babinsa", "nrpBabinsa", "nrp"]),
+        signature: firstPresent(babinsaRecord, ["babinsa_signature", "signature_babinsa", "ttd_babinsa", "signature"])
+      });
+      const danramil = normalizeReportIdentity(danramilRecord.danramil || {
+        name: firstPresent(danramilRecord, ["danramil_name", "nama_danramil", "namaDanramil"]),
+        rank: firstPresent(danramilRecord, ["danramil_rank", "pangkat_danramil", "pangkatDanramil"]),
+        nrp: firstPresent(danramilRecord, ["danramil_nrp", "nrp_danramil", "nrpDanramil"]),
+        signature: firstPresent(danramilRecord, ["danramil_signature", "signature_danramil", "ttd_danramil"]),
+        stamp: firstPresent(danramilRecord, ["stamp", "stempel"])
+      });
+
+      return {
+        meta: {
+          koordinat: String(first.koordinat || "").trim(),
+          nama_desa: String(first.nama_desa || first.desa || first.village || "").trim(),
+          tanggal: String(first.tanggal || "").trim(),
+          waktu: String(first.waktu || "").trim()
+        },
+        danramil,
+        babinsa
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
   function dateFromPhotoFilename(fileName) {
     const name = fileName.toLocaleLowerCase("id-ID");
     const monthPattern = monthNames.join("|").toLocaleLowerCase("id-ID");
@@ -347,6 +407,7 @@
     readImageEntries,
     readReportArchive,
     isReportSupportImage,
+    readReportIdentity,
     mapPhotoEntries,
     dateFromPhotoFilename,
     parseReportDate,

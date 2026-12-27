@@ -11,6 +11,7 @@ vm.runInNewContext(source, context);
 const parseReportDate = context.window.ZipImageReader.parseReportDate;
 const dateFromReportArchive = context.window.ZipImageReader.dateFromReportArchive;
 const isReportSupportImage = context.window.ZipImageReader.isReportSupportImage;
+const readReportIdentity = context.window.ZipImageReader.readReportIdentity;
 
 test("parses Indonesian report dates", () => {
   const date = parseReportDate("05 November 2026");
@@ -53,4 +54,20 @@ test("excludes stamp and signature assets from report photo slots", () => {
   assert.equal(isReportSupportImage({ path: "NRP-3910357550170.png" }), true);
   assert.equal(isReportSupportImage({ path: "foto1.jpg" }), false);
   assert.equal(isReportSupportImage({ path: "kegiatan/IMG_20261227.jpg" }), false);
+});
+
+test("reads Babinsa identity from common JSON field names", () => {
+  const nested = readReportIdentity(JSON.stringify({
+    babinsa: { nama: "Nyoman Join Amitaba", pangkat: "Serka", nrp: "31030330190583" }
+  }));
+  const flat = readReportIdentity(JSON.stringify([
+    { nama_desa: "Sukasada", tanggal: "05 November 2026" },
+    { nama_babinsa: "Nyoman Join Amitaba", pangkat_babinsa: "Serka", nrp_babinsa: "31030330190583" }
+  ]));
+
+  assert.equal(nested.babinsa.name, "Nyoman Join Amitaba");
+  assert.equal(nested.babinsa.nrp, "31030330190583");
+  assert.equal(flat.meta.nama_desa, "Sukasada");
+  assert.equal(flat.babinsa.rank, "Serka");
+  assert.equal(flat.babinsa.nrp, "31030330190583");
 });

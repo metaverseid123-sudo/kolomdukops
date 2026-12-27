@@ -320,53 +320,8 @@ function cleanNrp(value) {
   return String(value || "").replace(/[^0-9]/g, "");
 }
 
-function normalizeIdentity(identity) {
-  if (!identity || typeof identity !== "object") return null;
-  return {
-    name: String(identity.name || identity.nama || identity.nama_personil || "").trim(),
-    rank: String(identity.rank || identity.pangkat || "").trim(),
-    nrp: cleanNrp(identity.nrp || identity.NRP),
-    signature: String(identity.signature || identity.signature_file || identity.tanda_tangan || "").trim(),
-    stamp: String(identity.stamp || identity.stempel || "").trim()
-  };
-}
-
 function parseIdentityJson(text) {
-  const clean = String(text || "").replace(/^\uFEFF/, "");
-  if (!clean.trim()) return null;
-  try {
-    const parsed = JSON.parse(clean);
-    const records = Array.isArray(parsed) ? parsed : [parsed];
-    const record = records.find((item) => item && typeof item === "object") || null;
-    if (!record) return null;
-
-    const danramil = normalizeIdentity(record.danramil || {
-      name: record.danramil_name || record.nama_danramil,
-      rank: record.danramil_rank || record.pangkat_danramil,
-      nrp: record.danramil_nrp,
-      signature: record.danramil_signature || record.signature_danramil,
-      stamp: record.stamp || record.stempel
-    });
-    const babinsa = normalizeIdentity(record.babinsa || {
-      name: record.babinsa_name || record.nama_babinsa,
-      rank: record.babinsa_rank || record.pangkat_babinsa,
-      nrp: record.babinsa_nrp,
-      signature: record.babinsa_signature || record.signature_babinsa
-    });
-
-    return {
-      meta: {
-        koordinat: String(record.koordinat || "").trim(),
-        nama_desa: String(record.nama_desa || record.desa || record.village || "").trim(),
-        tanggal: String(record.tanggal || "").trim(),
-        waktu: String(record.waktu || "").trim()
-      },
-      danramil,
-      babinsa
-    };
-  } catch (error) {
-    return null;
-  }
+  return window.ZipImageReader.readReportIdentity(text);
 }
 
 function findArchiveImage(images, options) {
