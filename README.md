@@ -10,8 +10,10 @@ Setiap ZIP slot 1–9 dapat memuat foto, metadata JSON, stempel, dan tanda tanga
 
 - Foto: nama `1.jpg`–`9.jpg`, `foto1.jpg`–`foto9.jpg`, atau tanggal pada nama file.
 - Stempel: `stempel.png`, `stamp.png`, atau file di folder `stempel/`.
-- Tanda tangan Danramil: gunakan nama NRP, misalnya `3910357550170.png` atau `ttd-danramil-3910357550170.png`.
-- Tanda tangan Babinsa: gunakan NRP Babinsa, misalnya `31030330190583.png` atau `ttd-babinsa-31030330190583.png`.
+- Tanda tangan Danramil: gunakan NRP, misalnya `data/danramil/3910357550170.png`.
+- Tanda tangan Babinsa: gunakan NRP, misalnya `data/Babinsa/31030330190583.png`.
+- Aset pada folder `data/stempel/`, `data/danramil/`, dan `data/Babinsa/` didahulukan; jika tanda tangan terkait tidak tersedia di foldernya, aplikasi mencoba mengambilnya dari ZIP yang diunggah. Format gambar: PNG, JPG/JPEG, atau WEBP.
+- Folder `data/tanda tangan/` sengaja dikosongkan dan hanya berisi `.keep`.
 - Identitas bisa ditulis dalam JSON. Format JSON dapat berupa array atau objek:
 
 ```json

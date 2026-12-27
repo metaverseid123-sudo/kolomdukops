@@ -414,31 +414,6 @@ function findArchiveImage(images, options) {
   return bestScore > 0 ? best : null;
 }
 
-function setImageBlob(image, blob) {
-  if (!image) return;
-  if (!blob) {
-    image.hidden = true;
-    image.removeAttribute("src");
-    image.parentElement.classList.remove("has-stamp-image", "has-signature-image");
-    return;
-  }
-  const url = URL.createObjectURL(blob);
-  image.hidden = false;
-  image.src = url;
-  if (image.classList.contains("stamp-image")) {
-    image.parentElement.classList.add("has-stamp-image");
-  } else {
-    image.parentElement.classList.add("has-signature-image");
-  }
-  if (!image.classList.contains("stamp-image")) {
-    if (image.complete && image.naturalWidth > 0) {
-      convertSignatureToBlackWhite(image);
-    } else {
-      image.addEventListener("load", () => convertSignatureToBlackWhite(image), { once: true });
-    }
-  }
-}
-
 function applyDanramilIdentity(identity) {
   if (!identity) return;
   if (identity.name) document.querySelectorAll(".commander-name").forEach((el) => { el.textContent = identity.name; });
@@ -447,40 +422,62 @@ function applyDanramilIdentity(identity) {
 }
 
 function applyArchiveIdentity(identity, images) {
-  if (!identity) return;
-  if (identity.danramil) applyDanramilIdentity(identity.danramil);
-  if (identity.babinsa) {
+  if (identity?.danramil) applyDanramilIdentity(identity.danramil);
+  if (identity?.babinsa && (identity.babinsa.name || identity.babinsa.rank || identity.babinsa.nrp)) {
     archiveIdentityOverrides.babinsa = identity.babinsa;
-    updateBabinsa();
   }
 
-  if (identity.danramil) {
-    const signature = findArchiveImage(images, {
-      explicit: identity.danramil.signature,
-      nrp: identity.danramil.nrp,
-      name: identity.danramil.name,
+  const commander = currentCommanderIdentity();
+  const danramilSignature = findArchiveImage(images, {
+      explicit: identity?.danramil?.signature,
+      nrp: commander.nrp,
+      name: commander.name,
       role: "danramil"
     });
-    document.querySelectorAll(".commander-signature-image").forEach((image) => setImageBlob(image, signature?.blob));
-  }
+  const commanderCandidates = [
+    ...danramilSignaturePaths(commander),
+    ...(danramilSignature ? [danramilSignature.blob] : [])
+  ];
+  document.querySelectorAll(".commander-signature-image").forEach((image) => {
+    setImageFromCandidates(image, commanderCandidates);
+  });
 
-  if (identity.danramil?.stamp) {
-    const stamp = findArchiveImage(images, { explicit: identity.danramil.stamp, role: "stempel" });
-    document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp?.blob));
-  } else if (identity.danramil) {
-    const stamp = findArchiveImage(images, { role: "stempel" });
-    if (stamp) document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp.blob));
-  }
+  const stamp = findArchiveImage(images, {
+    explicit: identity?.danramil?.stamp,
+    role: "stempel"
+  });
+  const stampCandidates = [
+    ...imagePaths("data/stempel", ["stempel", "stamp"]),
+    ...(stamp ? [stamp.blob] : [])
+  ];
+  document.querySelectorAll(".stamp-image").forEach((image) => {
+    setImageFromCandidates(image, stampCandidates);
+  });
 
-  if (identity.babinsa) {
-    const signature = findArchiveImage(images, {
-      explicit: identity.babinsa.signature,
-      nrp: identity.babinsa.nrp,
-      name: identity.babinsa.name,
+  const dataBabinsa = (window.reportData.babinsaByVillage || {})[currentVillage] || {};
+  const babinsa = {
+    ...dataBabinsa,
+    ...(archiveIdentityOverrides.babinsa || {})
+  };
+  const babinsaSignature = findArchiveImage(images, {
+      explicit: identity?.babinsa?.signature,
+      nrp: babinsa.nrp,
+      name: babinsa.name,
       role: "babinsa"
     });
-    if (signature) document.querySelectorAll(".babinsa-signature-space .signature-image").forEach((image) => setImageBlob(image, signature.blob));
-  }
+  archiveIdentityOverrides.babinsaSignature = babinsaSignature ? {
+    blob: babinsaSignature.blob,
+    nrp: cleanNrp(babinsa.nrp),
+    name: String(babinsa.name || "").toLocaleLowerCase("id-ID")
+  } : null;
+  updateBabinsa();
+}
+
+function currentCommanderIdentity() {
+  return {
+    name: document.querySelector(".commander-name")?.textContent.trim() || "",
+    nrp: cleanNrp(document.querySelector(".commander-nrp")?.textContent)
+  };
 }
 
 /* ============================================================
@@ -543,26 +540,7 @@ async function handleFrameZip(frameIndex, zipFile) {
     frameData[frameIndex] = { photoBlob: firstImage.blob, meta, txtLine: existingTxtLine };
 
     if (meta) applyMetaToFilters(meta);
-    if (archiveIdentity) applyArchiveIdentity(archiveIdentity, allImages);
-    else {
-      const danramilNrp = "3910357550170";
-      const danramilSignature = findArchiveImage(allImages, { nrp: danramilNrp, role: "danramil" });
-      const stamp = findArchiveImage(allImages, { role: "stempel" });
-      if (stamp) document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp.blob));
-      if (danramilSignature) document.querySelectorAll(".commander-signature-image").forEach((image) => setImageBlob(image, danramilSignature.blob));
-
-      const babinsa = (window.reportData.babinsaByVillage || {})[currentVillage];
-      if (babinsa) {
-        const babinsaSignature = findArchiveImage(allImages, {
-          nrp: babinsa.nrp,
-          name: babinsa.name,
-          role: "babinsa"
-        });
-        if (babinsaSignature) {
-          document.querySelectorAll(".babinsa-signature-space .signature-image").forEach((image) => setImageBlob(image, babinsaSignature.blob));
-        }
-      }
-    }
+    applyArchiveIdentity(archiveIdentity, allImages);
 
     sortFramesByDate();
     updateStatusText();
@@ -902,16 +880,31 @@ function updateVillageLabels(village) {
 
 function setImageFromCandidates(image, candidates) {
   image.hidden = true;
-  image.removeAttribute("src");
   image.dataset.bwApplied = "";
   const className = image.classList.contains("stamp-image") ? "has-stamp-image" : "has-signature-image";
-  image.parentElement.classList.remove(className);
+  const previousObjectUrl = image.dataset.objectUrl;
+  const releasePreviousObjectUrl = () => {
+    if (previousObjectUrl) URL.revokeObjectURL(previousObjectUrl);
+    delete image.dataset.objectUrl;
+  };
   let i = 0;
   const next = () => {
-    if (i >= candidates.length) return;
-    const candidateUrl = candidates[i++];
+    if (i >= candidates.length) {
+      image.removeAttribute("src");
+      image.parentElement.classList.remove(className);
+      releasePreviousObjectUrl();
+      return;
+    }
+    const candidate = candidates[i++];
+    const isBlob = candidate instanceof Blob;
+    const candidateUrl = isBlob ? URL.createObjectURL(candidate) : candidate;
     const probe = new Image();
     probe.onload = () => {
+      if (previousObjectUrl && previousObjectUrl !== candidateUrl) {
+        URL.revokeObjectURL(previousObjectUrl);
+      }
+      if (isBlob) image.dataset.objectUrl = candidateUrl;
+      else delete image.dataset.objectUrl;
       image.src = candidateUrl;
       image.hidden = false;
       image.parentElement.classList.add(className);
@@ -922,7 +915,10 @@ function setImageFromCandidates(image, candidates) {
         image.addEventListener("load", () => convertSignatureToBlackWhite(image), { once: true });
       }
     };
-    probe.onerror = () => next();
+    probe.onerror = () => {
+      if (isBlob) URL.revokeObjectURL(candidateUrl);
+      next();
+    };
     probe.src = candidateUrl;
   };
   next();
@@ -935,6 +931,32 @@ function imagePaths(folder, names) {
     encodedName[encodedName.length - 1] += `.${ext}`;
     return `${encodedFolder}/${encodedName.join("/")}`;
   }));
+}
+
+function identityFileNames(identity, role) {
+  const names = [];
+  const nrp = cleanNrp(identity?.nrp);
+  const name = String(identity?.name || "").trim();
+  if (nrp) {
+    names.push(nrp, `ttd-${role}-${nrp}`, `tanda tangan ${nrp}`);
+    if (role === "danramil") names.push(`Koramil/${nrp}`);
+  }
+  if (name) {
+    names.push(name, name.replace(/\s+/g, "_"), name.replace(/\s+/g, ""), `tanda tangan ${name}`, `ttd-${role}-${name.replace(/\s+/g, "-")}`);
+  }
+  return [...new Set(names)];
+}
+
+function danramilSignaturePaths(identity) {
+  return imagePaths("data/danramil", identityFileNames(identity, "danramil"));
+}
+
+function babinsaSignaturePaths(identity) {
+  const names = identityFileNames(identity, "babinsa");
+  return [
+    ...imagePaths("data/Babinsa", names),
+    ...imagePaths("data/babinsa", names)
+  ];
 }
 
 /* ============================================================
@@ -955,25 +977,14 @@ function updateBabinsa() {
   document.querySelectorAll(".babinsa-rank").forEach((el) => { el.textContent = babinsa.rank; });
   document.querySelectorAll(".babinsa-nrp").forEach((el) => { el.textContent = babinsa.nrp; });
 
-  const candidateNames = [];
-  if (babinsa.nrp) candidateNames.push(babinsa.nrp);
-  if (babinsa.name) {
-    candidateNames.push(babinsa.name);
-    candidateNames.push(`tanda tangan ${babinsa.name}`);
-    candidateNames.push(babinsa.name.replace(/\s+/g, "_"));
-    candidateNames.push(babinsa.name.replace(/\s+/g, ""));
-  }
-  if (babinsa.nrp) {
-    candidateNames.push(`tanda tangan ${babinsa.nrp}`);
-  }
-
-  const candidates = candidateNames.length > 0 ? [
-    ...imagePaths("data/babinsa", candidateNames),
-    ...imagePaths("data/tanda tangan/Babinsa", candidateNames),
-    ...imagePaths(`data/tanda tangan/${village}`, candidateNames),
-    ...imagePaths("data/tanda tangan", candidateNames.map(n => `${village}/${n}`)),
-    ...imagePaths("data/tanda tangan", candidateNames)
-  ] : [];
+  const signatureFallback = archiveIdentityOverrides.babinsaSignature;
+  const fallbackMatches = signatureFallback &&
+    ((signatureFallback.nrp && signatureFallback.nrp === cleanNrp(babinsa.nrp)) ||
+      (!signatureFallback.nrp && signatureFallback.name === String(babinsa.name || "").toLocaleLowerCase("id-ID")));
+  const candidates = [
+    ...babinsaSignaturePaths(babinsa),
+    ...(fallbackMatches ? [signatureFallback.blob] : [])
+  ];
 
   document.querySelectorAll(".babinsa-signature-space").forEach((space) => {
     let sig = space.querySelector(".signature-image");
@@ -1064,15 +1075,14 @@ if (clearDraftButton) {
   });
 }
 
-const danramilPaths = [
-  ...imagePaths("data/danramil", ["3910357550170", "Koramil/3910357550170"]),
-  ...imagePaths("data/tanda tangan", ["3910357550170", "Koramil/3910357550170"])
-];
+const defaultCommander = currentCommanderIdentity();
+const defaultCommanderPaths = danramilSignaturePaths(defaultCommander);
+const stampPaths = imagePaths("data/stempel", ["stempel", "stamp"]);
 
-setImageFromCandidates(document.querySelector("#unit-stamp-image"), ["data/stempel/stempel.png"]);
-setImageFromCandidates(document.querySelector("#budget-unit-stamp-image"), ["data/stempel/stempel.png"]);
-setImageFromCandidates(document.querySelector("#commander-signature-image"), danramilPaths);
-setImageFromCandidates(document.querySelector("#budget-commander-signature-image"), danramilPaths);
+setImageFromCandidates(document.querySelector("#unit-stamp-image"), stampPaths);
+setImageFromCandidates(document.querySelector("#budget-unit-stamp-image"), stampPaths);
+setImageFromCandidates(document.querySelector("#commander-signature-image"), defaultCommanderPaths);
+setImageFromCandidates(document.querySelector("#budget-commander-signature-image"), defaultCommanderPaths);
 
 /* ============================================================
  * DOWNLOAD SELURUH URAIAN KEGIATAN (LAMPIRAN A) DALAM 1 FILE TXT
