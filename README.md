@@ -22,11 +22,11 @@ kolomdukops/
 ├── data/
 │   ├── report-data.js
 │   ├── Babinsa/
-│   │   └── .keep
+│   │   └── 31020330156583.png
 │   ├── danramil/
-│   │   └── .keep
+│   │   └── 31020330156583.png
 │   ├── stempel/
-│   │   └── .keep
+│   │   └── stempel.png
 │   └── tanda tangan/
 │       └── .keep
 ├── fonts/
@@ -84,8 +84,8 @@ Urutan skrip di bagian bawah `index.html` adalah bagian dari dependensi aplikasi
 Folder ini untuk data aplikasi serta gambar pendukung laporan—bukan untuk skrip utama.
 
 - `data/report-data.js`: sumber daftar desa dan identitas Babinsa bawaan. Jika nama, pangkat, NRP, urutan desa, atau kode desa perlu diperbarui, periksa data di file ini.
-- `data/danramil/`: tanda tangan Komandan Koramil. Gunakan nama file berbasis NRP, misalnya `data/danramil/3910357550170.png`.
-- `data/Babinsa/`: tanda tangan Babinsa. Gunakan nama file berbasis NRP, misalnya `data/Babinsa/31030330190583.png`. Kode saat ini juga mencoba folder huruf kecil `data/babinsa/`, tetapi gunakan `data/Babinsa/` sebagai lokasi baku yang sudah ada di repository.
+- `data/danramil/`: tanda tangan Komandan Koramil. Gunakan nama file berbasis NRP, misalnya `data/danramil/3900357556789.png`.
+- `data/Babinsa/`: tanda tangan Babinsa. Gunakan nama file berbasis NRP, misalnya `data/Babinsa/31020330156583.png`. Kode saat ini juga mencoba folder huruf kecil `data/babinsa/`, tetapi gunakan `data/Babinsa/` sebagai lokasi baku yang sudah ada di repository.
 - `data/stempel/`: stempel satuan. Nama yang disarankan `stempel.png` atau `stamp.png`; gambar yang sesuai di folder ini dapat dipilih aplikasi.
 - `data/tanda tangan/`: saat ini sengaja hanya berisi `.keep`; bukan lokasi yang dibaca oleh pemilih tanda tangan. Jangan menaruh tanda tangan di sini—gunakan folder `danramil/` atau `Babinsa/` sesuai perannya.
 - `.keep`: file penanda agar folder kosong tetap tersimpan di Git. Jangan hapus bila folder belum memiliki aset.
@@ -142,14 +142,14 @@ Contoh objek metadata dan identitas:
   "nama_desa": "Sukasada",
   "tanggal": "05 November 2026",
   "danramil": {
-    "name": "I Nyoman Arya Kepakisan",
+    "name": "I Kadek Sumalia",
     "rank": "Kapten Inf",
-    "nrp": "3910357550170"
+    "nrp": "3900357556789"
   },
   "babinsa": {
-    "name": "Nyoman Join Amitaba",
+    "name": "Nyoman Andik",
     "rank": "Serka",
-    "nrp": "31030330190583"
+    "nrp": "31020330156583"
   }
 }
 ```
