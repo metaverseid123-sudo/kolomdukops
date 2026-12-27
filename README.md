@@ -90,7 +90,7 @@ Folder ini untuk data aplikasi serta gambar pendukung laporan—bukan untuk skri
 - `data/tanda tangan/`: saat ini sengaja hanya berisi `.keep`; bukan lokasi yang dibaca oleh pemilih tanda tangan. Jangan menaruh tanda tangan di sini—gunakan folder `danramil/` atau `Babinsa/` sesuai perannya.
 - `.keep`: file penanda agar folder kosong tetap tersimpan di Git. Jangan hapus bila folder belum memiliki aset.
 
-Nama file tanda tangan dicocokkan dengan identitas/NPR yang dipakai laporan; format umum yang didukung adalah PNG, JPG/JPEG, atau WEBP. Nama berbasis NRP paling mudah dipelihara. Nama folder dan file harus cocok huruf besar/kecil dengan contoh.
+Nama file tanda tangan dicocokkan dengan identitas/NRP yang dipakai laporan; format umum yang didukung adalah PNG, JPG/JPEG, atau WEBP. Nama berbasis NRP paling mudah dipelihara. Nama folder dan file harus cocok huruf besar/kecil dengan contoh.
 
 ### `fonts/`
 
@@ -174,8 +174,8 @@ JSON identitas tidak menggantikan `data/report-data.js` sebagai daftar Babinsa b
 Contoh isi TXT:
 
 ```text
-05 November 2026	Melaksanakan kegiatan pembinaan di Desa Sukasada.
-06 November 2026	Melaksanakan pemantauan wilayah.
+05 November 2026\tMelaksanakan kegiatan pembinaan di Desa Sukasada.
+06 November 2026\tMelaksanakan pemantauan wilayah.
 ```
 
 Tanggal dapat memakai nama bulan Indonesia. Pastikan setiap baris berada pada baris tersendiri dan narasi setelah tanggal tidak kosong.
