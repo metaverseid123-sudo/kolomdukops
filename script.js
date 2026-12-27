@@ -324,44 +324,6 @@ function parseIdentityJson(text) {
   return window.ZipImageReader.readReportIdentity(text);
 }
 
-function findArchiveImage(images, options) {
-  if (!Array.isArray(images) || !images.length) return null;
-  const explicit = String(options.explicit || "").trim();
-  if (explicit) {
-    const explicitEntry = images.find((entry) => {
-      const path = String(entry.path || "").replace(/\\/g, "/").toLocaleLowerCase("id-ID");
-      const name = String(entry.name || "").toLocaleLowerCase("id-ID");
-      const wanted = explicit.replace(/\\/g, "/").toLocaleLowerCase("id-ID");
-      return path.endsWith(wanted) || name === wanted.split("/").pop();
-    });
-    if (explicitEntry) return explicitEntry;
-  }
-
-  const nrp = cleanNrp(options.nrp);
-  const name = String(options.name || "").toLocaleLowerCase("id-ID").replace(/\s+/g, "");
-  const role = String(options.role || "").toLocaleLowerCase("id-ID");
-  let best = null;
-  let bestScore = -1;
-
-  images.forEach((entry) => {
-    const path = String(entry.path || entry.name || "").toLocaleLowerCase("id-ID");
-    const base = path.split("/").pop();
-    let score = 0;
-    if (nrp && path.includes(nrp)) score += 100;
-    if (name && path.replace(/[^a-z]/g, "").includes(name.replace(/[^a-z]/g, ""))) score += 40;
-    if (role === "stempel" && /(stempel|stamp)/.test(path)) score += 100;
-    if (role === "danramil" && /(danramil|komandan)/.test(path)) score += 60;
-    if (role === "babinsa" && /(babinsa|tanda.?tangan|ttd)/.test(path)) score += 60;
-    if (role !== "stempel" && /(tanda.?tangan|ttd|signature)/.test(path)) score += 20;
-    if (/\.(png|jpe?g|webp)$/i.test(base)) score += 5;
-    if (score > bestScore) {
-      bestScore = score;
-      best = entry;
-    }
-  });
-  return bestScore > 0 ? best : null;
-}
-
 function applyDanramilIdentity(identity) {
   if (!identity) return;
   if (identity.name) document.querySelectorAll(".commander-name").forEach((el) => { el.textContent = identity.name; });
@@ -369,7 +331,7 @@ function applyDanramilIdentity(identity) {
   if (identity.nrp) document.querySelectorAll(".commander-nrp").forEach((el) => { el.textContent = identity.nrp; });
 }
 
-function applyArchiveIdentity(identity, images) {
+function applyArchiveIdentity(identity) {
   if (identity?.danramil) applyDanramilIdentity(identity.danramil);
   if (identity?.babinsa && (identity.babinsa.name || identity.babinsa.rank || identity.babinsa.nrp)) {
     archiveIdentityOverrides.babinsa = identity.babinsa;
@@ -381,14 +343,7 @@ function applyArchiveIdentity(identity, images) {
     setImageFromCandidates(image, commanderCandidates);
   });
 
-  const stamp = findArchiveImage(images, {
-    explicit: identity?.danramil?.stamp,
-    role: "stempel"
-  });
-  const stampCandidates = [
-    ...imagePaths("data/stempel", ["stempel", "stamp"]),
-    ...(stamp ? [stamp.blob] : [])
-  ];
+  const stampCandidates = imagePaths("data/stempel", ["stempel", "stamp"]);
   document.querySelectorAll(".stamp-image").forEach((image) => {
     setImageFromCandidates(image, stampCandidates);
   });
@@ -463,7 +418,7 @@ async function handleFrameZip(frameIndex, zipFile) {
     frameData[frameIndex] = { photoBlob: firstImage.blob, meta, txtLine: existingTxtLine };
 
     if (meta) applyMetaToFilters(meta);
-    applyArchiveIdentity(archiveIdentity, allImages);
+    applyArchiveIdentity(archiveIdentity);
 
     sortFramesByDate();
     updateStatusText();

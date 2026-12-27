@@ -12,7 +12,7 @@ Setiap ZIP slot 1–9 dapat memuat foto, metadata JSON, stempel, dan tanda tanga
 - Stempel: `stempel.png`, `stamp.png`, atau file di folder `stempel/`.
 - Tanda tangan Danramil: gunakan NRP, misalnya `data/danramil/3910357550170.png`.
 - Tanda tangan Babinsa: gunakan NRP, misalnya `data/Babinsa/31030330190583.png`.
-- Stempel dapat diambil dari folder `data/stempel/` atau ZIP. Gambar tanda tangan Danramil dan Babinsa hanya diambil dari folder `data/danramil/` dan `data/Babinsa/`, tidak dari ZIP. Format gambar: PNG, JPG/JPEG, atau WEBP.
+- Stempel dan gambar tanda tangan Danramil/Babinsa hanya diambil dari folder repo `data/stempel/`, `data/danramil/`, dan `data/Babinsa/`; semuanya tidak diambil dari ZIP. Format gambar: PNG, JPG/JPEG, atau WEBP.
 - Folder `data/tanda tangan/` sengaja dikosongkan dan hanya berisi `.keep`.
 - Nama, pangkat, dan NRP Babinsa pada tajuk tanda tangan diambil dari JSON (misalnya `babinsa.nama` / `babinsa.name`, `babinsa.nrp`, atau kolom `nama_babinsa` dan `nrp_babinsa`). Format JSON dapat berupa array atau objek:
 
@@ -23,15 +23,12 @@ Setiap ZIP slot 1–9 dapat memuat foto, metadata JSON, stempel, dan tanda tanga
   "danramil": {
     "name": "I Nyoman Arya Kepakisan",
     "rank": "Kapten Inf",
-    "nrp": "3910357550170",
-    "signature": "ttd-danramil-3910357550170.png",
-    "stamp": "stempel.png"
+    "nrp": "3910357550170"
   },
   "babinsa": {
     "name": "Nyoman Join Amitaba",
     "rank": "Serka",
-    "nrp": "31030330190583",
-    "signature": "ttd-babinsa-31030330190583.png"
+    "nrp": "31030330190583"
   }
 }
 ```
