@@ -324,6 +324,54 @@ function parseIdentityJson(text) {
   return window.ZipImageReader.readReportIdentity(text);
 }
 
+function sameCalendarDate(first, second) {
+  return first && second &&
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate();
+}
+
+function addArchiveTxtItems(items, photoItem, photoIndex) {
+  const nextFrameData = frameData.map((frame) => frame ? { ...frame } : frame);
+  nextFrameData[photoIndex] = photoItem;
+  const normalizedItems = items.map((item) => {
+    const parsedDate = item.parsedDate || parseDateFlexible(item.dateRaw) || getFrameDate(photoItem);
+    return {
+      ...item,
+      parsedDate,
+      date: parsedDate ? formatIndoDateWithDay(parsedDate) : (item.dateRaw || "")
+    };
+  });
+
+  normalizedItems.forEach((item, itemIndex) => {
+    const txtLine = { date: item.date, narrative: item.narrative };
+    const matchingFrame = item.parsedDate
+      ? nextFrameData.find((frame, index) =>
+        frame && index !== photoIndex && sameCalendarDate(getFrameDate(frame), item.parsedDate)
+      )
+      : null;
+    if (matchingFrame) {
+      matchingFrame.txtLine = txtLine;
+      return;
+    }
+
+    const photoDate = getFrameDate(photoItem);
+    const photoDateMatches = item.parsedDate && sameCalendarDate(photoDate, item.parsedDate);
+    if (!photoItem.txtLine && (photoDateMatches || (!photoDate && itemIndex === 0))) {
+      photoItem.txtLine = txtLine;
+      return;
+    }
+
+    const emptyIndex = nextFrameData.findIndex((frame, index) => index !== photoIndex && !frame);
+    if (emptyIndex < 0) {
+      throw new Error("Tidak ada kolom narasi kosong untuk semua tanggal pada file TXT di ZIP.");
+    }
+    nextFrameData[emptyIndex] = { photoBlob: null, meta: null, txtLine };
+  });
+
+  return nextFrameData;
+}
+
 function applyDanramilIdentity(identity) {
   if (!identity) return;
   if (identity.name) document.querySelectorAll(".commander-name").forEach((el) => { el.textContent = identity.name; });
@@ -407,15 +455,22 @@ async function handleFrameZip(frameIndex, zipFile) {
       } catch {}
     }
 
-    // File .txt di dalam ZIP tidak dibaca untuk uraian.
-
     if (!firstImage) {
       alert(`ZIP foto ${number} tidak memiliki gambar.`);
       return;
     }
 
-    const existingTxtLine = frameData[frameIndex]?.txtLine || null;
-    frameData[frameIndex] = { photoBlob: firstImage.blob, meta, txtLine: existingTxtLine };
+    const archiveTxtItems = (archive.texts || []).flatMap((entry) => parseTxtToItems(entry.text));
+    const photoItem = {
+      photoBlob: firstImage.blob,
+      meta,
+      txtLine: archiveTxtItems.length ? null : (frameData[frameIndex]?.txtLine || null)
+    };
+    if (archiveTxtItems.length) {
+      frameData = addArchiveTxtItems(archiveTxtItems, photoItem, frameIndex);
+    } else {
+      frameData[frameIndex] = photoItem;
+    }
 
     if (meta) applyMetaToFilters(meta);
     applyArchiveIdentity(archiveIdentity);

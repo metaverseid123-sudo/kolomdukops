@@ -9,6 +9,7 @@ Nama, pangkat, NRP, dan tanda tangan Babinsa pada kedua lampiran mengikuti desa 
 Setiap ZIP slot 1–9 dapat memuat foto, metadata JSON, stempel, dan tanda tangan dalam satu arsip:
 
 - Foto: nama `1.jpg`–`9.jpg`, `foto1.jpg`–`foto9.jpg`, atau tanggal pada nama file.
+- TXT: setiap baris berisi tanggal dan narasi, dipisahkan tab atau spasi, contohnya `05 November 2026<TAB>Kegiatan ...`. TXT di dalam ZIP otomatis mengisi kolom narasi sesuai tanggal; tanggal yang tidak tercantum menggunakan tanggal metadata/foto ZIP.
 - Stempel: `stempel.png`, `stamp.png`, atau file di folder `stempel/`.
 - Tanda tangan Danramil: gunakan NRP, misalnya `data/danramil/3910357550170.png`.
 - Tanda tangan Babinsa: gunakan NRP, misalnya `data/Babinsa/31030330190583.png`.
