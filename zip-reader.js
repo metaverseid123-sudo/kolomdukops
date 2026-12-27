@@ -213,7 +213,7 @@
       offset = entryEnd;
 
       const extension = name.split("/").pop().split(".").pop().toLowerCase();
-      if (name.endsWith("/") || !["png", "jpg", "jpeg", "txt", "json"].includes(extension)) continue;
+      if (name.endsWith("/") || !["png", "jpg", "jpeg", "webp", "txt", "json"].includes(extension)) continue;
       if (flags & 0x0001) throw new Error(`File "${name}" terenkripsi dan tidak dapat dibaca.`);
       if ([compressedSize, uncompressedSize, localHeaderOffset].includes(0xffffffff)) throw new Error(`File "${name}" memakai ZIP64 yang belum didukung.`);
       expandedSize += uncompressedSize;
@@ -232,8 +232,12 @@
       else {
         const isPng = extension === "png" && pngSignature.every((byte, i) => content[i] === byte);
         const isJpeg = ["jpg", "jpeg"].includes(extension) && jpegSignature.every((byte, i) => content[i] === byte);
-        if (!isPng && !isJpeg) throw new Error(`File "${name}" bukan gambar valid sesuai ekstensinya.`);
-        report.images.push({ ...entry, blob: new Blob([content], { type: isPng ? "image/png" : "image/jpeg" }) });
+        const isWebp = extension === "webp" &&
+          String.fromCharCode(...content.slice(0, 4)) === "RIFF" &&
+          String.fromCharCode(...content.slice(8, 12)) === "WEBP";
+        if (!isPng && !isJpeg && !isWebp) throw new Error(`File "${name}" bukan gambar valid sesuai ekstensinya.`);
+        const mimeType = isPng ? "image/png" : isJpeg ? "image/jpeg" : "image/webp";
+        report.images.push({ ...entry, blob: new Blob([content], { type: mimeType }) });
       }
     }
     return report;

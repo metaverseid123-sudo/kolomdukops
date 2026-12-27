@@ -35,6 +35,7 @@ Object.defineProperty(window, "frameData", {
 let currentMonthIndex = now.getMonth();
 let currentYearValue = currentYear;
 let currentVillage = "";
+let archiveIdentityOverrides = {};
 
 if (!window.reportData) throw new Error("Data laporan tidak ditemukan.");
 
@@ -315,6 +316,173 @@ function applyBlackWhiteToSignatures(root = document) {
   });
 }
 
+function cleanNrp(value) {
+  return String(value || "").replace(/[^0-9]/g, "");
+}
+
+function normalizeIdentity(identity) {
+  if (!identity || typeof identity !== "object") return null;
+  return {
+    name: String(identity.name || identity.nama || identity.nama_personil || "").trim(),
+    rank: String(identity.rank || identity.pangkat || "").trim(),
+    nrp: cleanNrp(identity.nrp || identity.NRP),
+    signature: String(identity.signature || identity.signature_file || identity.tanda_tangan || "").trim(),
+    stamp: String(identity.stamp || identity.stempel || "").trim()
+  };
+}
+
+function parseIdentityJson(text) {
+  const clean = String(text || "").replace(/^\uFEFF/, "");
+  if (!clean.trim()) return null;
+  try {
+    const parsed = JSON.parse(clean);
+    const records = Array.isArray(parsed) ? parsed : [parsed];
+    const record = records.find((item) => item && typeof item === "object") || null;
+    if (!record) return null;
+
+    const danramil = normalizeIdentity(record.danramil || {
+      name: record.danramil_name || record.nama_danramil,
+      rank: record.danramil_rank || record.pangkat_danramil,
+      nrp: record.danramil_nrp,
+      signature: record.danramil_signature || record.signature_danramil,
+      stamp: record.stamp || record.stempel
+    });
+    const babinsa = normalizeIdentity(record.babinsa || {
+      name: record.babinsa_name || record.nama_babinsa,
+      rank: record.babinsa_rank || record.pangkat_babinsa,
+      nrp: record.babinsa_nrp,
+      signature: record.babinsa_signature || record.signature_babinsa
+    });
+
+    return {
+      meta: {
+        koordinat: String(record.koordinat || "").trim(),
+        nama_desa: String(record.nama_desa || record.desa || record.village || "").trim(),
+        tanggal: String(record.tanggal || "").trim(),
+        waktu: String(record.waktu || "").trim()
+      },
+      danramil,
+      babinsa
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+function isSignatureAsset(entry) {
+  const path = String(entry.path || entry.name || "").toLocaleLowerCase("id-ID");
+  const base = path.split("/").pop();
+  return /(stempel|stamp|tanda.?tangan|ttd|signature|danramil|babinsa|komandan)/i.test(path) ||
+    /^\d{10,18}(?:\.[a-z]+)?$/i.test(base);
+}
+
+function findArchiveImage(images, options) {
+  if (!Array.isArray(images) || !images.length) return null;
+  const explicit = String(options.explicit || "").trim();
+  if (explicit) {
+    const explicitEntry = images.find((entry) => {
+      const path = String(entry.path || "").replace(/\\/g, "/").toLocaleLowerCase("id-ID");
+      const name = String(entry.name || "").toLocaleLowerCase("id-ID");
+      const wanted = explicit.replace(/\\/g, "/").toLocaleLowerCase("id-ID");
+      return path.endsWith(wanted) || name === wanted.split("/").pop();
+    });
+    if (explicitEntry) return explicitEntry;
+  }
+
+  const nrp = cleanNrp(options.nrp);
+  const name = String(options.name || "").toLocaleLowerCase("id-ID").replace(/\s+/g, "");
+  const role = String(options.role || "").toLocaleLowerCase("id-ID");
+  let best = null;
+  let bestScore = -1;
+
+  images.forEach((entry) => {
+    const path = String(entry.path || entry.name || "").toLocaleLowerCase("id-ID");
+    const base = path.split("/").pop();
+    let score = 0;
+    if (nrp && path.includes(nrp)) score += 100;
+    if (name && path.replace(/[^a-z]/g, "").includes(name.replace(/[^a-z]/g, ""))) score += 40;
+    if (role === "stempel" && /(stempel|stamp)/.test(path)) score += 100;
+    if (role === "danramil" && /(danramil|komandan)/.test(path)) score += 60;
+    if (role === "babinsa" && /(babinsa|tanda.?tangan|ttd)/.test(path)) score += 60;
+    if (role !== "stempel" && /(tanda.?tangan|ttd|signature)/.test(path)) score += 20;
+    if (/\.(png|jpe?g|webp)$/i.test(base)) score += 5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = entry;
+    }
+  });
+  return bestScore > 0 ? best : null;
+}
+
+function setImageBlob(image, blob) {
+  if (!image) return;
+  if (!blob) {
+    image.hidden = true;
+    image.removeAttribute("src");
+    image.parentElement.classList.remove("has-stamp-image", "has-signature-image");
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  image.hidden = false;
+  image.src = url;
+  if (image.classList.contains("stamp-image")) {
+    image.parentElement.classList.add("has-stamp-image");
+  } else {
+    image.parentElement.classList.add("has-signature-image");
+  }
+  if (!image.classList.contains("stamp-image")) {
+    if (image.complete && image.naturalWidth > 0) {
+      convertSignatureToBlackWhite(image);
+    } else {
+      image.addEventListener("load", () => convertSignatureToBlackWhite(image), { once: true });
+    }
+  }
+}
+
+function applyDanramilIdentity(identity) {
+  if (!identity) return;
+  if (identity.name) document.querySelectorAll(".commander-name").forEach((el) => { el.textContent = identity.name; });
+  if (identity.rank) document.querySelectorAll(".commander-rank").forEach((el) => { el.textContent = identity.rank; });
+  if (identity.nrp) document.querySelectorAll(".commander-nrp").forEach((el) => { el.textContent = identity.nrp; });
+}
+
+function applyArchiveIdentity(identity, images) {
+  if (!identity) return;
+  if (identity.danramil) applyDanramilIdentity(identity.danramil);
+  if (identity.babinsa) {
+    archiveIdentityOverrides.babinsa = identity.babinsa;
+    updateBabinsa();
+  }
+
+  if (identity.danramil) {
+    const signature = findArchiveImage(images, {
+      explicit: identity.danramil.signature,
+      nrp: identity.danramil.nrp,
+      name: identity.danramil.name,
+      role: "danramil"
+    });
+    document.querySelectorAll(".commander-signature-image").forEach((image) => setImageBlob(image, signature?.blob));
+  }
+
+  if (identity.danramil?.stamp) {
+    const stamp = findArchiveImage(images, { explicit: identity.danramil.stamp, role: "stempel" });
+    document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp?.blob));
+  } else if (identity.danramil) {
+    const stamp = findArchiveImage(images, { role: "stempel" });
+    if (stamp) document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp.blob));
+  }
+
+  if (identity.babinsa) {
+    const signature = findArchiveImage(images, {
+      explicit: identity.babinsa.signature,
+      nrp: identity.babinsa.nrp,
+      name: identity.babinsa.name,
+      role: "babinsa"
+    });
+    if (signature) document.querySelectorAll(".babinsa-signature-space .signature-image").forEach((image) => setImageBlob(image, signature.blob));
+  }
+}
+
 /* ============================================================
  * HANDLE ZIP PER FRAME — GAMBAR + JSON (TANPA TXT)
  * Babinsa diambil dari data/report-data.js berdasarkan desa
@@ -327,12 +495,16 @@ async function handleFrameZip(frameIndex, zipFile) {
   try {
     const archive = await window.ZipImageReader.readReportArchive(zipFile);
 
-    const images = [...(archive.images || [])].sort((a, b) =>
+    const allImages = [...(archive.images || [])];
+    const images = allImages
+      .filter((entry) => !isSignatureAsset(entry))
+      .sort((a, b) =>
       a.path.localeCompare(b.path, "id", { numeric: true, sensitivity: "base" })
-    );
+      );
     const firstImage = images[0];
 
     let meta = null;
+    let archiveIdentity = null;
     for (const j of (archive.json || [])) {
       try {
         const clean = String(j.text || "").replace(/^\uFEFF/, "");
@@ -344,6 +516,16 @@ async function handleFrameZip(frameIndex, zipFile) {
             nama_desa: String(r.nama_desa || r.desa || r.village || "").trim(),
             tanggal:   String(r.tanggal || "").trim(),
             waktu:     String(r.waktu || "").trim()
+          };
+          archiveIdentity = parseIdentityJson(clean);
+          break;
+        } else if (parsed && typeof parsed === "object") {
+          archiveIdentity = parseIdentityJson(clean);
+          meta = archiveIdentity?.meta || {
+            koordinat: String(parsed.koordinat || "").trim(),
+            nama_desa: String(parsed.nama_desa || parsed.desa || parsed.village || "").trim(),
+            tanggal: String(parsed.tanggal || "").trim(),
+            waktu: String(parsed.waktu || "").trim()
           };
           break;
         }
@@ -361,6 +543,26 @@ async function handleFrameZip(frameIndex, zipFile) {
     frameData[frameIndex] = { photoBlob: firstImage.blob, meta, txtLine: existingTxtLine };
 
     if (meta) applyMetaToFilters(meta);
+    if (archiveIdentity) applyArchiveIdentity(archiveIdentity, allImages);
+    else {
+      const danramilNrp = "3910357550170";
+      const danramilSignature = findArchiveImage(allImages, { nrp: danramilNrp, role: "danramil" });
+      const stamp = findArchiveImage(allImages, { role: "stempel" });
+      if (stamp) document.querySelectorAll(".stamp-image").forEach((image) => setImageBlob(image, stamp.blob));
+      if (danramilSignature) document.querySelectorAll(".commander-signature-image").forEach((image) => setImageBlob(image, danramilSignature.blob));
+
+      const babinsa = (window.reportData.babinsaByVillage || {})[currentVillage];
+      if (babinsa) {
+        const babinsaSignature = findArchiveImage(allImages, {
+          nrp: babinsa.nrp,
+          name: babinsa.name,
+          role: "babinsa"
+        });
+        if (babinsaSignature) {
+          document.querySelectorAll(".babinsa-signature-space .signature-image").forEach((image) => setImageBlob(image, babinsaSignature.blob));
+        }
+      }
+    }
 
     sortFramesByDate();
     updateStatusText();
@@ -740,7 +942,13 @@ function imagePaths(folder, names) {
  * ============================================================ */
 function updateBabinsa() {
   const village = currentVillage;
-  const babinsa = (window.reportData.babinsaByVillage || {})[village] || { name: "", rank: "", nrp: "" };
+  const dataBabinsa = (window.reportData.babinsaByVillage || {})[village] || { name: "", rank: "", nrp: "" };
+  const overrideBabinsa = archiveIdentityOverrides.babinsa;
+  const babinsa = overrideBabinsa ? {
+    name: overrideBabinsa.name || dataBabinsa.name,
+    rank: overrideBabinsa.rank || dataBabinsa.rank,
+    nrp: overrideBabinsa.nrp || dataBabinsa.nrp
+  } : dataBabinsa;
 
   updateVillageLabels(village);
   document.querySelectorAll(".babinsa-name").forEach((el) => { el.textContent = babinsa.name; });
