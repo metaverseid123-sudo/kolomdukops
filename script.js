@@ -376,16 +376,7 @@ function applyArchiveIdentity(identity, images) {
   }
 
   const commander = currentCommanderIdentity();
-  const danramilSignature = findArchiveImage(images, {
-      explicit: identity?.danramil?.signature,
-      nrp: commander.nrp,
-      name: commander.name,
-      role: "danramil"
-    });
-  const commanderCandidates = [
-    ...danramilSignaturePaths(commander),
-    ...(danramilSignature ? [danramilSignature.blob] : [])
-  ];
+  const commanderCandidates = danramilSignaturePaths(commander);
   document.querySelectorAll(".commander-signature-image").forEach((image) => {
     setImageFromCandidates(image, commanderCandidates);
   });
@@ -402,22 +393,6 @@ function applyArchiveIdentity(identity, images) {
     setImageFromCandidates(image, stampCandidates);
   });
 
-  const dataBabinsa = (window.reportData.babinsaByVillage || {})[currentVillage] || {};
-  const babinsa = {
-    ...dataBabinsa,
-    ...(archiveIdentityOverrides.babinsa || {})
-  };
-  const babinsaSignature = findArchiveImage(images, {
-      explicit: identity?.babinsa?.signature,
-      nrp: babinsa.nrp,
-      name: babinsa.name,
-      role: "babinsa"
-    });
-  archiveIdentityOverrides.babinsaSignature = babinsaSignature ? {
-    blob: babinsaSignature.blob,
-    nrp: cleanNrp(babinsa.nrp),
-    name: String(babinsa.name || "").toLocaleLowerCase("id-ID")
-  } : null;
   updateBabinsa();
 }
 
@@ -925,14 +900,7 @@ function updateBabinsa() {
   document.querySelectorAll(".babinsa-rank").forEach((el) => { el.textContent = babinsa.rank; });
   document.querySelectorAll(".babinsa-nrp").forEach((el) => { el.textContent = babinsa.nrp; });
 
-  const signatureFallback = archiveIdentityOverrides.babinsaSignature;
-  const fallbackMatches = signatureFallback &&
-    ((signatureFallback.nrp && signatureFallback.nrp === cleanNrp(babinsa.nrp)) ||
-      (!signatureFallback.nrp && signatureFallback.name === String(babinsa.name || "").toLocaleLowerCase("id-ID")));
-  const candidates = [
-    ...babinsaSignaturePaths(babinsa),
-    ...(fallbackMatches ? [signatureFallback.blob] : [])
-  ];
+  const candidates = babinsaSignaturePaths(babinsa);
 
   document.querySelectorAll(".babinsa-signature-space").forEach((space) => {
     let sig = space.querySelector(".signature-image");
