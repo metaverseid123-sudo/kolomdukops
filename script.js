@@ -369,13 +369,6 @@ function parseIdentityJson(text) {
   }
 }
 
-function isSignatureAsset(entry) {
-  const path = String(entry.path || entry.name || "").toLocaleLowerCase("id-ID");
-  const base = path.split("/").pop();
-  return /(stempel|stamp|tanda.?tangan|ttd|signature|danramil|babinsa|komandan)/i.test(path) ||
-    /^\d{10,18}(?:\.[a-z]+)?$/i.test(base);
-}
-
 function findArchiveImage(images, options) {
   if (!Array.isArray(images) || !images.length) return null;
   const explicit = String(options.explicit || "").trim();
@@ -494,7 +487,7 @@ async function handleFrameZip(frameIndex, zipFile) {
 
     const allImages = [...(archive.images || [])];
     const images = allImages
-      .filter((entry) => !isSignatureAsset(entry))
+      .filter((entry) => !window.ZipImageReader.isReportSupportImage(entry))
       .sort((a, b) =>
       a.path.localeCompare(b.path, "id", { numeric: true, sensitivity: "base" })
       );
@@ -559,10 +552,10 @@ async function importDukopsReport(report) {
   }
 
   const archive = await window.ZipImageReader.readReportArchive(report.blob);
-  const image = [...(archive.images || [])].sort((a, b) =>
-    a.path.localeCompare(b.path, "id", { numeric: true, sensitivity: "base" })
-  )[0];
-  if (!image) throw new Error("Arsip DUKOPS tidak berisi foto.");
+  const image = [...(archive.images || [])]
+    .filter((entry) => !window.ZipImageReader.isReportSupportImage(entry))
+    .sort((a, b) => a.path.localeCompare(b.path, "id", { numeric: true, sensitivity: "base" }))[0];
+  if (!image) throw new Error("Arsip DUKOPS tidak berisi foto selain stempel atau tanda tangan.");
 
   let meta = null;
   for (const entry of archive.json || []) {

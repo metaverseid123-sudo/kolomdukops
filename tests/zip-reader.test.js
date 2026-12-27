@@ -10,6 +10,7 @@ vm.runInNewContext(source, context);
 
 const parseReportDate = context.window.ZipImageReader.parseReportDate;
 const dateFromReportArchive = context.window.ZipImageReader.dateFromReportArchive;
+const isReportSupportImage = context.window.ZipImageReader.isReportSupportImage;
 
 test("parses Indonesian report dates", () => {
   const date = parseReportDate("05 November 2026");
@@ -43,4 +44,13 @@ test("resolves ZIP dates from metadata, then text, then dated photo names", () =
   assert.equal(fromMetadata.getMonth(), 10);
   assert.equal(fromText.getMonth(), 11);
   assert.equal(fromPhoto.getMonth(), 0);
+});
+
+test("excludes stamp and signature assets from report photo slots", () => {
+  assert.equal(isReportSupportImage({ path: "Stempel/stempel.png" }), true);
+  assert.equal(isReportSupportImage({ path: "Babinsa/31030330190583.webp" }), true);
+  assert.equal(isReportSupportImage({ path: "ttd-danramil-3910357550170.jpg" }), true);
+  assert.equal(isReportSupportImage({ path: "NRP-3910357550170.png" }), true);
+  assert.equal(isReportSupportImage({ path: "foto1.jpg" }), false);
+  assert.equal(isReportSupportImage({ path: "kegiatan/IMG_20261227.jpg" }), false);
 });

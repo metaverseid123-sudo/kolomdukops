@@ -249,6 +249,13 @@
     return match ? Number(match[1]) : null;
   }
 
+  function isReportSupportImage(entry) {
+    const path = String(entry.path || entry.name || "").replace(/\\/g, "/").toLocaleLowerCase("id-ID");
+    const baseName = path.split("/").pop().replace(/\.(?:png|jpe?g|webp)$/i, "");
+    return /(stempel|stamp|tanda[\s_-]?tangan|ttd|signature|danramil|babinsa|komandan)/i.test(path) ||
+      /^(?:nrp[-_ ]?)?\d{10,18}$/i.test(baseName);
+  }
+
   function dateFromPhotoFilename(fileName) {
     const name = fileName.toLocaleLowerCase("id-ID");
     const monthPattern = monthNames.join("|").toLocaleLowerCase("id-ID");
@@ -339,6 +346,7 @@
   window.ZipImageReader = {
     readImageEntries,
     readReportArchive,
+    isReportSupportImage,
     mapPhotoEntries,
     dateFromPhotoFilename,
     parseReportDate,
